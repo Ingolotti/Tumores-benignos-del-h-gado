@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulacro: Tumores y Lesiones Hepáticas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0ea5e9; /* Sky-500 */
+            --primary-dark: #0284c7; /* Sky-600 */
+            --success: #10b981;
+            --error: #ef4444;
+            --surface: #ffffff;
+            --bg-body: #f0f9ff; /* Sky-50 */
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-body);
+            color: #334155;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Utilitarios personalizados para la UI Minimalista */
+        .glass-header {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(224, 242, 254, 0.8);
+        }
+
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.02);
+            transition: box-shadow 0.3s ease;
+        }
+
+        .card-shadow:hover {
+            box-shadow: 0 10px 15px -3px rgba(14, 165, 233, 0.1), 0 4px 6px -2px rgba(14, 165, 233, 0.05);
+        }
+
+        .option-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Animaciones suaves */
+        .fade-in-up {
+            animation: fadeInUp 0.4s ease-out forwards;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        @keyframes fadeInUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Scrollbar personalizada sutil */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 1. Header Fijo Minimalista -->
+    <header id="sticky-header" class="fixed top-0 left-0 w-full z-50 glass-header hidden transition-all duration-500 transform -translate-y-full">
+        <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+            
+            <!-- Timer -->
+            <div class="flex items-center space-x-2">
+                <div class="p-1.5 bg-sky-100 text-sky-600 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <span id="timer-display" class="font-mono text-lg font-semibold text-slate-700">30:00</span>
+            </div>
+
+            <!-- Progreso (Barra central) -->
+            <div class="flex flex-col items-center w-1/3 mx-4">
+                <div class="w-full flex justify-between text-[10px] uppercase tracking-wider text-slate-400 font-medium mb-1">
+                    <span>Progreso</span>
+                    <span id="progress-text-simple">0%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-sky-500 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Score -->
+            <div class="flex items-center space-x-3">
+                <div class="text-right">
+                    <div class="text-xs text-slate-400 uppercase tracking-wide font-medium">Aciertos</div>
+                    <div class="text-sm font-bold text-slate-700">
+                        <span id="score-display" class="text-sky-600">0</span> <span class="text-slate-400">/ 30</span>
+                    </div>
+                </div>
+                <!-- Nota circular pequeña -->
+                <div class="w-10 h-10 rounded-full border-2 border-slate-100 flex items-center justify-center bg-white shadow-sm">
+                    <span id="grade-display" class="text-xs font-bold text-slate-600">0%</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-grow pt-24 pb-12 px-4 sm:px-6">
+        <div id="app" class="max-w-3xl mx-auto">
+            <!-- El contenido del examen se inyecta aquí -->
+            <div id="quiz-content" class="fade-in-up"></div>
+        </div>
+    </main>
+
+    <!-- Footer simple -->
+    <footer class="py-6 text-center text-slate-400 text-sm">
+        <p>© 2024 Simulacro Médico • Patología Hepática</p>
+    </footer>
+
+    <script>
+        // --- DATA ---
+        const questionsData = [
+            // 2.1 Preguntas 1-5: Abordaje General
+            {
+                q: "En la serie occidental de 1,000 pacientes consecutivos con cáncer hepático citada en el texto, ¿cuál fue el diagnóstico más frecuente?",
+                options: ["Metástasis de cáncer colorrectal", "Colangiocarcinoma", "Carcinoma hepatocelular (CHC)", "Metástasis de tumores neuroendocrinos", "Hemangioma gigante"],
+                correctIndex: 2,
+                explanation: "\"Interestingly, in a Western series of 1000 consecutive new liver cancer patients seen at a university medical center, 47% had HCC, 17% had colorectal cancer metastases, 11% had cholangiocarcinomas...\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1374"
+            },
+            {
+                q: "¿Cuál de las siguientes lesiones hepáticas se clasifica como maligna, a diferencia de las demás que son consideradas benignas según la Tabla 31-6?",
+                options: ["Hemangioma", "Hiperplasia nodular focal", "Adenoma", "Colangiocarcinoma", "Hamartoma biliar"],
+                correctIndex: 3,
+                explanation: "En la Tabla 31-6, en la categoría Maligna se incluye: \"Hepatocellular carcinoma, Cholangiocarcinoma (bile duct cancer), Gallbladder cancer, Metastatic colorectal cancer...\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1373"
+            },
+            {
+                q: "En la evaluación inicial de un paciente con síntomas abdominales que lleva al descubrimiento de una masa hepática, ¿cuál es la modalidad de imagen recomendada como primer paso debido a su bajo costo, amplia disponibilidad y ausencia de radiación?",
+                options: ["Tomografía computarizada (TC) trifásica", "Resonancia magnética (RM) con contraste hepatoespecífico", "Tomografía por emisión de positrones (PET/CT)", "Angiografía hepática", "Ultrasonido abdominal"],
+                correctIndex: 4,
+                explanation: "\"Ultrasonography is a useful initial imaging test of the liver because it is inexpensive, widely available, involves no radiation exposure, and is well tolerated by patients.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1357"
+            },
+            {
+                q: "¿Cuál de las siguientes condiciones es considerada una contraindicación absoluta para la realización de una biopsia hepática percutánea?",
+                options: ["Lesión <2 cm de diámetro", "Ubicación subcapsular de la lesión", "Coagulopatía significativa", "Presencia de ascitis moderada", "Obesidad del paciente"],
+                correctIndex: 2,
+                explanation: "\"Absolute contraindications to percutaneous liver biopsy include significant coagulopathy...\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1373"
+            },
+            {
+                q: "¿Cuál es el principal beneficio del ultrasonido con contraste en comparación con el ultrasonido convencional para la evaluación de lesiones hepáticas?",
+                options: ["Reduce la exposición a la radiación para el paciente.", "Permite una mejor visualización de la vía biliar extrahepática.", "Mejora la delineación de las lesiones al identificar patrones de realce dinámico y morfología vascular.", "Es más económico y rápido de realizar que el ultrasonido estándar.", "Elimina las limitaciones causadas por la obesidad y el gas intestinal."],
+                correctIndex: 2,
+                explanation: "\"Contrast-enhanced ultrasound imaging of the liver improves delineation of liver lesions through identification of dynamic enhancement patterns and the vascular morphology of the lesion.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1358"
+            },
+            
+            // 2.2 Preguntas 6-10: Quistes Hepáticos
+            {
+                q: "Un paciente masculino de 52 años consulta por dolor sordo y persistente en el hipocondrio derecho, asociado a saciedad temprana. Una ecografía, complementada con una TC, confirma la presencia de un quiste hepático simple de 14 cm en el segmento VII. ¿Cuál es el tratamiento de elección para este paciente sintomático y en qué consiste la técnica?",
+                options: ["Aspiración percutánea guiada por imagen", "Hepatectomía derecha anatómica", "Fenestración laparoscópica", "Terapia con análogos de la somatostatina", "Vigilancia activa"],
+                correctIndex: 2,
+                explanation: "\"Cyst fenestration, or surgical unroofing of the cyst, can be performed via an open or laparoscopic approach in symptomatic patients.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1374"
+            },
+            {
+                q: "Durante el seguimiento de un paciente sometido a fenestración de múltiples quistes hepáticos por enfermedad poliquística sintomática, ¿cuál de las siguientes es una complicación potencial conocida del procedimiento quirúrgico?",
+                options: ["Transformación maligna de los quistes remanentes", "Hipertensión portal de novo", "Fuga biliar desde el parénquima hepático expuesto", "Trombosis de la vena esplénica", "Estenosis del conducto hepático común"],
+                correctIndex: 2,
+                explanation: "\"This approach allows multiple cysts to be treated during a single procedure, but carries the risk of potential surgical complications, including ascites, pleural effusion, hemorrhage, and biliary leakage.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1374"
+            },
+            {
+                q: "¿En qué escenario clínico se debe considerar la resección hepática en un paciente con Enfermedad Poliquística del Hígado (PCLD)?",
+                options: ["En todos los pacientes sintomáticos, como primera línea de tratamiento", "Cuando los quistes son menores de 5 cm pero numerosos", "En pacientes con hepatomegalia masiva, donde la fenestración por sí sola es insuficiente", "Únicamente si existe sospecha de malignidad en uno de los quistes", "Cuando el paciente desarrolla hipertensión portal secundaria a la compresión"],
+                correctIndex: 2,
+                explanation: "\"Hepatic resection can be considered for PCLD patients with massive hepatomegaly, when fenestration alone is unlikely to significantly reduce liver volume.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1374"
+            },
+            {
+                q: "¿Cuál es el principal riesgo de complicaciones que enfrentan los pacientes con Enfermedad Poliquística del Hígado (PCLD) al someterse a una resección hepática?",
+                options: ["Insuficiencia hepática postoperatoria por escaso parénquima remanente", "Mayor incidencia de complicaciones hemorrágicas y biliares debido a la distorsión de la anatomía intrahepática", "Transformación maligna de los quistes remanentes", "Infección del lecho quirúrgico por el contenido de los quistes", "Recurrencia de los quistes en el hígado remanente a corto plazo"],
+                correctIndex: 1,
+                explanation: "\"Because the intrahepatic vascular and biliary anatomy can be distorted by the cysts, PCLD patients undergoing hepatic resection are at increased risk for hemorrhagic and biliary complications.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1374"
+            },
+            {
+                q: "¿Cuál es la tasa de recurrencia de los síntomas reportada en pacientes con quistes hepáticos después de someterse a una fenestración quirúrgica?",
+                options: ["Menos del 5%", "Aproximadamente 10%", "Alrededor del 22%", "Cerca del 50%", "Más del 75%"],
+                correctIndex: 2,
+                explanation: "\"Immediate symptom relief can be achieved in up to 92% of cases, but 22% of patients eventually develop recurrence of their symptoms.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1374"
+            },
+
+            // 2.3 Preguntas 11-15: Hemangiomas Hepáticos
+            {
+                q: "Un hallazgo incidental en una ecografía abdominal de una mujer de 45 años revela una masa hepática hiperecogénica bien definida de 3 cm. ¿Cuál es la neoplasia hepática benigna más común y qué característica epidemiológica es distintiva?",
+                options: ["Adenoma hepatocelular; asociado a glucogenosis", "Hiperplasia nodular focal; sin predilección de género", "Hamartoma biliar; más común en la infancia", "Hemangioma; con una marcada predilección por el sexo femenino", "Quiste hepático simple; prevalencia igual en ambos sexos"],
+                correctIndex: 3,
+                explanation: "Los hemangiomas son los tumores hepáticos benignos más frecuentes, encontrados hasta en el 20% de las autopsias. Están compuestos por espacios vasculares revestidos de endotelio y muestran una predilección significativa por las mujeres, con una proporción de hasta 5:1.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1375"
+            },
+            {
+                q: "Una TC trifásica de abdomen se realiza para caracterizar una masa hepática indeterminada. ¿Cuál es el patrón de realce con contraste considerado patognomónico para un hemangioma hepático?",
+                options: ["Realce arterial homogéneo e intenso con lavado rápido en fase venosa", "Realce anular periférico en fase arterial sin llenado central", "Captación tardía del contraste en una cicatriz central fibrosa", "Ausencia total de realce en todas las fases", "Realce nodular periférico en la fase arterial con llenado centrípeto progresivo"],
+                correctIndex: 4,
+                explanation: "En la TC con contraste, el hallazgo característico del hemangioma es un realce nodular y periférico durante la fase arterial, seguido de un llenado progresivo y centrípeto en las fases venosa portal y tardía, hasta que la lesión se vuelve isodensa con el parénquima.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1375"
+            },
+            {
+                q: "Un paciente de 38 años es diagnosticado con un hemangioma hepático de 8 cm en el segmento VI. El paciente está asintomático. ¿Cuál de las siguientes es una indicación aceptada para la resección quirúrgica de un hemangioma?",
+                options: ["Tamaño mayor de 5 cm, por riesgo de malignización", "Presencia de calcificaciones en el interior de la lesión", "Crecimiento documentado de la lesión en un paciente asintomático", "Dolor abdominal persistente y no atribuible a otra causa, o compresión de estructuras adyacentes", "Solicitud del paciente por ansiedad, a pesar de estar asintomático"],
+                correctIndex: 3,
+                explanation: "La mayoría de los hemangiomas son asintomáticos y no requieren tratamiento. La intervención quirúrgica se reserva para pacientes con síntomas intratables como dolor o saciedad temprana por compresión gástrica, o diagnóstico incierto.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1375"
+            },
+            {
+                q: "En un hemangioma gigante (>10 cm) con hallazgos de imagen atípicos, como crecimiento rápido o áreas de necrosis, ¿cuál es el principal diagnóstico diferencial maligno de origen vascular a considerar?",
+                options: ["Colangiocarcinoma intrahepático", "Linfoma hepático primario", "Metástasis hipervasculares de tumor neuroendocrino", "Absceso hepático piógeno", "Angiosarcoma"],
+                correctIndex: 4,
+                explanation: "Aunque los hallazgos de imagen suelen ser diagnósticos, los hemangiomas gigantes pueden presentar un comportamiento atípico. El angiosarcoma, aunque raro, debe ser considerado, especialmente si hay evidencia de crecimiento rápido o áreas de necrosis.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1375"
+            },
+            {
+                q: "¿Cómo influye el riesgo de ruptura espontánea en la decisión de tratar quirúrgicamente un hemangioma hepático asintomático?",
+                options: ["Es el principal motivo para la resección profiláctica en lesiones >10 cm", "Justifica la embolización arterial en todos los hemangiomas subcapsulares", "El riesgo es extremadamente bajo y no constituye una indicación para la cirugía profiláctica", "Aumenta significativamente durante el embarazo, indicando resección", "Es alto para lesiones pediculadas, que deben ser resecadas"],
+                correctIndex: 2,
+                explanation: "La ruptura espontánea de un hemangioma es un evento extremadamente raro. La evidencia actual demuestra que el riesgo de hemorragia es mínimo, por lo que no es una indicación para la resección profiláctica en un paciente asintomático.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1375"
+            },
+
+            // 2.4 Preguntas 16-20: Hiperplasia Nodular Focal (HNF)
+            {
+                q: "¿Cuál es la teoría más aceptada sobre la patogénesis de la Hiperplasia Nodular Focal (HNF)?",
+                options: ["Es una neoplasia verdadera derivada de hepatocitos con potencial de malignización", "Se desarrolla como una respuesta a la exposición a anticonceptivos orales", "Es una respuesta hiperplásica del parénquima hepático a una anomalía vascular congénita subyacente", "Surge de la transformación de un hamartoma biliar preexistente", "Es una lesión precursora del carcinoma hepatocelular fibrolamelar"],
+                correctIndex: 2,
+                explanation: "La Hiperplasia Nodular Focal (HNF) no se considera una verdadera neoplasia, sino una respuesta regenerativa o hiperplásica de los hepatocitos a un flujo sanguíneo arterial anómalo, generalmente originado por una malformación arteriovenosa central.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1376"
+            },
+            {
+                q: "Una RM con gadolinio se realiza a una paciente de 30 años por un hallazgo incidental en el hígado. La lesión es hipervascular en fase arterial. ¿Qué hallazgo en las fases tardías de la RM es considerado patognomónico de la HNF?",
+                options: ["Lavado completo del contraste, dejando la lesión hipointensa", "Presencia de una cápsula fibrosa que realza tardíamente", "Realce tardío de una cicatriz fibrosa central que era hipointensa en las fases iniciales", "Múltiples septos fibrosos internos sin una cicatriz dominante", "Isodensidad con el parénquima hepático en todas las fases tardías sin características distintivas"],
+                correctIndex: 2,
+                explanation: "El hallazgo de imagen más característico de la HNF, considerado patognomónico, es la presencia de una cicatriz central. En la RM, esta cicatriz muestra un realce tardío y persistente después de la administración de gadolinio.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1376"
+            },
+            {
+                q: "Se diagnostica una HNF de 6 cm en el segmento V de forma incidental en un paciente asintomático. Las pruebas de función hepática son normales. ¿Cuál es el manejo recomendado?",
+                options: ["Resección quirúrgica debido al tamaño >5 cm", "Biopsia percutánea para confirmación histológica", "Embolización arterial para reducir su tamaño", "Seguimiento clínico y radiológico, ya que la HNF tiene un nulo potencial de malignización", "Iniciar tratamiento con análogos de la somatostatina"],
+                correctIndex: 3,
+                explanation: "Una vez que el diagnóstico de HNF se establece con certeza mediante estudios de imagen, el manejo de las lesiones asintomáticas es la observación, ya que es benigna y tiene prácticamente nulo potencial de transformación maligna.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1376"
+            },
+            {
+                q: "Al diferenciar una HNF de un adenoma hepatocelular en estudios de imagen, ¿qué característica es más útil?",
+                options: ["La HNF es siempre solitaria, mientras que los adenomas son múltiples", "El adenoma siempre contiene grasa, detectable en RM", "La HNF capta contraste de forma homogénea, el adenoma de forma heterogénea", "La cicatriz central con realce tardío es típica de HNF; los adenomas muestran lavado (washout)", "El adenoma es hipovascular, mientras que la HNF es hipervascular"],
+                correctIndex: 3,
+                explanation: "La HNF a menudo presenta una cicatriz central con realce tardío y muestra una captación de contraste que se mantiene. Los adenomas típicamente carecen de cicatriz central y a menudo muestran lavado del contraste (washout) en la fase venosa portal.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1376"
+            },
+            {
+                q: "¿En qué circunstancia estaría indicada la resección quirúrgica de una HNF diagnosticada con certeza?",
+                options: ["En todas las mujeres en edad fértil, por el riesgo de crecimiento con el embarazo", "Si la lesión mide más de 8 cm, independientemente de los síntomas", "Cuando la lesión causa dolor abdominal significativo e intratable que no puede ser explicado por otra patología", "Ante cualquier crecimiento documentado, aunque sea mínimo", "Si el paciente tiene antecedentes familiares de cáncer hepático"],
+                correctIndex: 2,
+                explanation: "Las indicaciones para la resección de una HNF son raras y se limitan a pacientes con síntomas incapacitantes (principalmente dolor) atribuibles a la lesión, o si el diagnóstico es incierto.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1376"
+            },
+
+            // 2.5 Preguntas 21-25: Adenoma Hepatocelular
+            {
+                q: "Una mujer de 32 años, que ha usado anticonceptivos orales durante 10 años, es diagnosticada con una masa hepática de 7 cm compatible con un adenoma hepatocelular. ¿Cuál es el factor de riesgo más fuertemente asociado con el desarrollo de esta neoplasia?",
+                options: ["Consumo crónico de alcohol", "Infección por el virus de la hepatitis C", "Uso de anticonceptivos orales o esteroides anabólicos", "Hemocromatosis hereditaria", "Enfermedad de Wilson"],
+                correctIndex: 2,
+                explanation: "El desarrollo de adenomas hepatocelulares está fuertemente asociado con la exposición a hormonas exógenas. El uso prolongado de anticonceptivos orales es el factor de riesgo más común en mujeres.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1377"
+            },
+            {
+                q: "¿Cómo influye el tamaño de un adenoma hepatocelular en el riesgo de sus dos complicaciones más temidas: transformación maligna y hemorragia espontánea?",
+                options: ["El riesgo es independiente del tamaño y se relaciona más con el subtipo molecular", "Las lesiones <3 cm tienen el mayor riesgo de hemorragia", "El riesgo de malignización es alto en todas las lesiones, pero el de hemorragia es bajo", "El riesgo de ambas complicaciones aumenta significativamente en lesiones con un diámetro >5 cm", "Solo las lesiones >10 cm presentan un riesgo clínico relevante"],
+                correctIndex: 3,
+                explanation: "El tamaño del adenoma es el predictor más importante del riesgo. Los adenomas mayores de 5 cm tienen un riesgo significativamente mayor tanto de hemorragia espontánea como de transformación maligna.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1377"
+            },
+            {
+                q: "¿Cuál es la recomendación de manejo para una mujer de 28 años con un adenoma hepatocelular de 6 cm, que desea un embarazo en el futuro cercano?",
+                options: ["Iniciar quimioembolización transarterial para reducir el tamaño del tumor", "Suspender los anticonceptivos orales y realizar seguimiento con RM cada 6 meses", "Proceder con el embarazo y monitorizar el tumor con ecografías trimestrales", "Recomendar la suspensión de anticonceptivos y la resección quirúrgica electiva antes del embarazo", "Realizar biopsia para determinar el subtipo y decidir manejo posterior"],
+                correctIndex: 3,
+                explanation: "En mujeres en edad fértil con adenomas >5 cm, el manejo recomendado incluye la suspensión de los anticonceptivos orales y, debido al riesgo de crecimiento y ruptura durante el embarazo, se aconseja la resección quirúrgica electiva antes de la concepción.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1377"
+            },
+            {
+                q: "En una RM con contraste, ¿cuál es el patrón característico de un adenoma hepatocelular típico?",
+                options: ["Lesión hipovascular en todas las fases", "Realce periférico discontinuo con llenado lento", "Lesión hipervascular bien definida en fase arterial con rápido lavado (washout) en fase portal", "Realce persistente en fases tardías similar al parénquima", "Presencia de una cicatriz central con captación tardía"],
+                correctIndex: 2,
+                explanation: "Los adenomas hepatocelulares se presentan clásicamente como una masa bien encapsulada y altamente vascular en la fase arterial. Característicamente, muestran un \"lavado\" (washout) del contraste en la fase venosa portal.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1377"
+            },
+            {
+                q: "Un paciente llega a urgencias con dolor abdominal agudo, hipotensión y evidencia en la TC de una masa hepática de 8 cm con hemoperitoneo, compatible con un adenoma roto. ¿Cuál es el manejo inicial más apropiado para controlar la hemorragia activa?",
+                options: ["Laparotomía exploradora urgente y hepatectomía", "Administración masiva de hemoderivados y observación en UCI", "Colocación de un TIPS para descomprimir el sistema portal", "Estabilización hemodinámica seguida de angiografía y embolización transarterial selectiva", "Drenaje percutáneo del hematoma"],
+                correctIndex: 3,
+                explanation: "El manejo de un adenoma hepatocelular roto con hemorragia activa requiere estabilización hemodinámica seguida de embolización arterial selectiva para controlar la hemorragia aguda. La resección quirúrgica se realiza de forma programada posteriormente.",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1377"
+            },
+
+            // 2.6 Preguntas 26-30: Lesiones Infecciosas
+            {
+                q: "Un paciente regresa de un viaje a una zona endémica y presenta fiebre, dolor en el hipocondrio derecho y hepatomegalia. Se sospecha un absceso hepático amebiano. ¿Qué hallazgo clínico es inusual en esta enfermedad, a pesar de su origen colónico?",
+                options: ["Leucocitosis", "Elevación leve de la fosfatasa alcalina", "Dolor a la palpación hepática", "Diarrea", "Fiebre"],
+                correctIndex: 3,
+                explanation: "\"Even though this disease process is secondary to a colonic infection, the presence of diarrhea is unusual.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1370"
+            },
+            {
+                q: "En el diagnóstico del absceso hepático amebiano, ¿qué característica hace que la prueba de anticuerpos fluorescentes para E. histolytica sea particularmente útil?",
+                options: ["Su alta especificidad, que permite diferenciar entre infección pasada y activa", "Su bajo costo y rápida disponibilidad en todos los laboratorios", "Su alta sensibilidad, lo que hace que un resultado negativo descarte la enfermedad con alta probabilidad", "La capacidad de cuantificar la carga parasitaria", "Su positividad solo durante la fase aguda de la infección"],
+                correctIndex: 2,
+                explanation: "\"This serologic test has a high sensitivity, and therefore amebiasis is unlikely if the test results are negative.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1370"
+            },
+            {
+                q: "¿Cuál es el riesgo más grave y específico que se debe evitar durante la resección quirúrgica de un quiste hidatídico hepático?",
+                options: ["Hemorragia masiva del parénquima hepático", "Lesión de la vía biliar principal", "Ruptura del quiste con liberación de protoescólices en la cavidad peritoneal", "Insuficiencia hepática postoperatoria", "Trombosis de la vena porta"],
+                correctIndex: 2,
+                explanation: "\"During surgical resection, caution must be exercised to avoid rupture of the cyst with release of protoscolices into the peritoneal cavity. Peritoneal contamination can result in an acute anaphylactic reaction or peritoneal implantation of scolices...\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1371"
+            },
+            {
+                q: "¿En qué situación el tratamiento médico con albendazol puede ser considerado como manejo inicial para la enfermedad hidatídica hepática?",
+                options: ["En quistes grandes y sintomáticos", "En quistes complicados con infección secundaria", "Como tratamiento preoperatorio en todos los casos para esterilizar el quiste", "En quistes pequeños y asintomáticos", "Solo si el paciente ha tenido una reacción anafiláctica previa"],
+                correctIndex: 3,
+                explanation: "\"Medical treatment with albendazole relies on drug diffusion through the cyst membrane... and can be used as initial treatment for small, asymptomatic cysts.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1371"
+            },
+            {
+                q: "¿Cuál es el mecanismo por el cual el Ascaris lumbricoides llega al hígado y qué combinación terapéutica se recomienda para su tratamiento?",
+                options: ["Diseminación hematógena desde el intestino; tratamiento quirúrgico exclusivo", "Invasión directa a través de la pared intestinal; solo tratamiento antiparasitario", "Locomoción retrógrada en los conductos biliares; antiparasitarios y extracción endoscópica", "Diseminación linfática; antibióticos de amplio espectro y drenaje percutáneo", "Ingesta de huevos que eclosionan directamente en el parénquima hepático; aspiración del absceso y albendazol"],
+                correctIndex: 2,
+                explanation: "\"Ova of the roundworm Ascaris lumbricoides arrive in the liver by retrograde locomotion in the bile ducts from the GI tract. ... Treatment consists of the administration of piperazine citrate, mebendazole, or albendazole in combination with endoscopic extraction of the worms.\"",
+                citation: "SCHWARTZ 11a EDICIÓN, p. 1371"
+            }
+        ];
+        
+        // --- LOGIC ---
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let totalTimeSeconds = 30 * 60; // 30 minutos
+        let timerInterval;
+        const totalQuestions = questionsData.length;
+        let examStarted = false;
+        let userAnswers = Array(totalQuestions).fill(null);
+        
+        const quizContent = document.getElementById('quiz-content');
+        const stickyHeader = document.getElementById('sticky-header');
+        
+        function formatTime(seconds) {
+            const min = Math.floor(seconds / 60);
+            const sec = seconds % 60;
+            return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+        }
+        
+        function updateStats() {
+            const progress = currentQuestionIndex;
+            const percentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+            const progressPercent = Math.round((progress / totalQuestions) * 100);
+
+            document.getElementById('timer-display').textContent = formatTime(totalTimeSeconds);
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('grade-display').textContent = `${percentage}%`;
+            document.getElementById('progress-bar').style.width = `${progressPercent}%`;
+            document.getElementById('progress-text-simple').textContent = `${progressPercent}%`;
+            
+            // Color de la nota
+            const gradeDisplay = document.getElementById('grade-display');
+            if (percentage >= 80) gradeDisplay.className = 'text-xs font-bold text-green-600';
+            else if (percentage >= 60) gradeDisplay.className = 'text-xs font-bold text-sky-600';
+            else gradeDisplay.className = 'text-xs font-bold text-slate-600';
+        }
+        
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                totalTimeSeconds--;
+                updateStats();
+                if (totalTimeSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    totalTimeSeconds = 0;
+                    endQuiz(true);
+                }
+            }, 1000);
+        }
+
+        // --- RENDERIZADO ---
+
+        function renderInstructions() {
+            stickyHeader.classList.add('hidden'); // Ocultar header en instrucciones
+            quizContent.innerHTML = `
+                <div class="bg-white rounded-2xl p-8 sm:p-12 text-center card-shadow">
+                    <div class="w-16 h-16 bg-sky-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                        </svg>
+                    </div>
+                    <h1 class="text-3xl font-bold text-slate-800 mb-4">Tumores y Lesiones Hepáticas</h1>
+                    <p class="text-slate-600 mb-8 leading-relaxed max-w-xl mx-auto">
+                        Este simulacro evalúa el conocimiento sobre diagnóstico y manejo de patología hepática benigna y maligna (Principios de Cirugía de Schwartz, 11a ed).
+                        <br><br>
+                        <strong>30 Preguntas</strong> • <strong>30 Minutos</strong>
+                    </p>
+                    
+                    <button id="start-quiz-btn" class="w-full sm:w-auto px-8 py-3 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl shadow-lg shadow-sky-500/30 transition-all transform hover:-translate-y-1">
+                        Comenzar Examen
+                    </button>
+                </div>
+            `;
+            document.getElementById('start-quiz-btn').addEventListener('click', startQuiz);
+        }
+
+        function startQuiz() {
+            examStarted = true;
+            // Mostrar header con animación
+            stickyHeader.classList.remove('hidden');
+            setTimeout(() => {
+                stickyHeader.classList.remove('-translate-y-full');
+            }, 10);
+            
+            startTimer();
+            renderQuestion();
+        }
+        
+        function renderQuestion() {
+            if (currentQuestionIndex >= totalQuestions) {
+                endQuiz(false);
+                return;
+            }
+            
+            updateStats();
+            
+            const qData = questionsData[currentQuestionIndex];
+            const qNum = currentQuestionIndex + 1;
+            const letters = ['A', 'B', 'C', 'D', 'E'];
+            
+            const optionsHtml = qData.options.map((option, index) => `
+                <button 
+                    class="option-btn group w-full text-left p-4 rounded-xl border border-slate-200 bg-white hover:border-sky-400 hover:bg-sky-50/30 mb-3 flex items-start"
+                    data-index="${index}"
+                    onclick="handleAnswer(${index})"
+                >
+                    <span class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex-shrink-0 flex items-center justify-center text-sm font-bold group-hover:bg-sky-100 group-hover:text-sky-600 transition-colors mr-3 mt-0.5">${letters[index]}</span>
+                    <span class="text-slate-700 group-hover:text-slate-900 pt-1">${option}</span>
+                </button>
+            `).join('');
+            
+            quizContent.innerHTML = `
+                <div class="fade-in-up">
+                    <div class="mb-6 flex justify-between items-end border-b border-slate-100 pb-4">
+                        <span class="text-xs font-semibold text-slate-400 uppercase tracking-widest">Pregunta ${qNum}</span>
+                        <span class="text-xs text-slate-400">Tema: <span class="font-medium text-slate-600">Hígado</span></span>
+                    </div>
+                    
+                    <h2 class="text-xl sm:text-2xl font-semibold text-slate-800 leading-relaxed mb-8">
+                        ${qData.q}
+                    </h2>
+                    
+                    <div id="options-container">
+                        ${optionsHtml}
+                    </div>
+
+                    <div id="feedback-area" class="mt-6"></div>
+                </div>
+            `;
+        }
+        
+        function endQuiz(timeUp) {
+            clearInterval(timerInterval);
+            stickyHeader.classList.add('-translate-y-full'); // Ocultar header suavemente
+            setTimeout(() => stickyHeader.classList.add('hidden'), 500);
+
+            const finalPercentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+            const passed = finalPercentage >= 70;
+            
+            // Configuración de colores según resultado
+            const colorClass = passed ? 'text-green-600' : 'text-sky-600';
+            const bgClass = passed ? 'bg-green-100' : 'bg-sky-100';
+            const statusText = passed ? '¡Excelente Trabajo!' : 'Buen Intento';
+            const icon = passed 
+                ? '<svg class="w-12 h-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>'
+                : '<svg class="w-12 h-12 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>';
+
+            quizContent.innerHTML = `
+                <div class="bg-white rounded-2xl p-10 shadow-xl text-center fade-in-up max-w-lg mx-auto mt-10">
+                    <div class="w-20 h-20 ${bgClass} rounded-full flex items-center justify-center mx-auto mb-6">
+                        ${icon}
+                    </div>
+                    
+                    <h2 class="text-3xl font-bold text-slate-800 mb-2">${timeUp ? '¡Tiempo Agotado!' : statusText}</h2>
+                    <p class="text-slate-500 mb-8">Has completado el simulacro de Lesiones Hepáticas.</p>
+                    
+                    <div class="grid grid-cols-2 gap-4 mb-8">
+                        <div class="p-4 bg-slate-50 rounded-xl">
+                            <div class="text-xs text-slate-400 uppercase tracking-wide">Puntuación</div>
+                            <div class="text-3xl font-black ${colorClass}">${finalPercentage}%</div>
+                        </div>
+                        <div class="p-4 bg-slate-50 rounded-xl">
+                            <div class="text-xs text-slate-400 uppercase tracking-wide">Aciertos</div>
+                            <div class="text-3xl font-black text-slate-700">${score}/${totalQuestions}</div>
+                        </div>
+                    </div>
+
+                    <button 
+                        onclick="location.reload()" 
+                        class="w-full py-3 px-6 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl transition shadow-lg"
+                    >
+                        Intentar de Nuevo
+                    </button>
+                </div>
+            `;
+        }
+
+        // --- LÓGICA DE RESPUESTA ---
+
+        function handleAnswer(selectedIndex) {
+            if (!examStarted || document.getElementById('feedback-area').children.length > 0) return;
+
+            const qData = questionsData[currentQuestionIndex];
+            const correctIndex = qData.correctIndex;
+            const isCorrect = selectedIndex === correctIndex;
+            
+            userAnswers[currentQuestionIndex] = selectedIndex;
+            
+            if (isCorrect) score++;
+            
+            // Actualizar UI Botones
+            const buttons = document.querySelectorAll('.option-btn');
+            buttons.forEach((btn, index) => {
+                btn.disabled = true;
+                btn.classList.add('cursor-default');
+                btn.classList.remove('hover:border-sky-400', 'hover:bg-sky-50/30', 'group'); // Quitar hovers
+                
+                const circle = btn.querySelector('span:first-child');
+                
+                if (index === correctIndex) {
+                    // Correcta (verde)
+                    btn.classList.replace('border-slate-200', 'border-green-500');
+                    btn.classList.add('bg-green-50');
+                    circle.classList.remove('bg-slate-100', 'text-slate-500');
+                    circle.classList.add('bg-green-500', 'text-white');
+                    // Icono check
+                    circle.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>`;
+                } else if (index === selectedIndex && !isCorrect) {
+                    // Incorrecta seleccionada (roja)
+                    btn.classList.replace('border-slate-200', 'border-red-400');
+                    btn.classList.add('bg-red-50');
+                    circle.classList.remove('bg-slate-100', 'text-slate-500');
+                    circle.classList.add('bg-red-500', 'text-white');
+                    // Icono X
+                    circle.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"></path></svg>`;
+                } else {
+                    // Resto: atenuar
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            // Mostrar Feedback
+            const feedbackArea = document.getElementById('feedback-area');
+            const feedbackColor = isCorrect ? 'border-green-500 bg-green-50/50' : 'border-red-400 bg-red-50/50';
+            const feedbackTitle = isCorrect ? '¡Correcto!' : 'Incorrecto';
+            const titleClass = isCorrect ? 'text-green-700' : 'text-red-700';
+
+            feedbackArea.innerHTML = `
+                <div class="rounded-xl border-l-4 p-6 ${feedbackColor} fade-in-up shadow-sm">
+                    <div class="flex justify-between items-start mb-2">
+                        <h3 class="text-lg font-bold ${titleClass}">${feedbackTitle}</h3>
+                    </div>
+                    <p class="text-slate-700 mb-4 leading-relaxed">${qData.explanation}</p>
+                    <div class="text-xs text-slate-400 border-t border-slate-200/60 pt-2 flex items-center">
+                        <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                        <span class="italic truncate">${qData.citation}</span>
+                    </div>
+                    <div class="mt-4 text-right">
+                        <button 
+                            id="next-question-btn" 
+                            class="py-2 px-6 bg-slate-800 text-white text-sm font-semibold rounded-lg hover:bg-slate-900 transition-colors shadow-md"
+                        >
+                            ${currentQuestionIndex + 1 < totalQuestions ? 'Siguiente Pregunta' : 'Ver Resultados Finales'}
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('next-question-btn').addEventListener('click', () => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < totalQuestions) {
+                    renderQuestion();
+                } else {
+                    endQuiz(false);
+                }
+            });
+            
+            updateStats();
+        }
+
+        window.onload = renderInstructions;
+
+    </script>
+</body>
+</html>
